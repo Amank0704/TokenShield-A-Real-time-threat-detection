@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — NeoVault</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        *{margin:0;padding:0;box-sizing:border-box}
+        :root{
+            --blue:#1652F0;--blue-dark:#0E3FBB;--blue-bg:#EEF2FF;
+            --gray-50:#F9FAFB;--gray-100:#F3F4F6;--gray-200:#E5E7EB;
+            --gray-300:#D1D5DB;--gray-400:#9CA3AF;--gray-500:#6B7280;
+            --gray-600:#4B5563;--gray-700:#374151;--gray-900:#111827;
+            --red:#DC2626;--redbg:#FEF2F2;
+            --green:#059669;--greenbg:#F0FDF4;
+            --amber:#D97706;--amberbg:#FFFBEB;
+            --sidebar:240px;
+        }
+        body{font-family:'Inter',sans-serif;background:var(--gray-50);color:var(--gray-900);min-height:100vh}
+
+        /* ── ATTACK BANNER (big red — phase based) ── */
+        #attack-banner {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 9999;
+            padding: 0;
+            animation: banner-slide-down 0.4s ease;
+        }
+        @keyframes banner-slide-down {
+            from { transform: translateY(-100%); opacity: 0; }
+            to   { transform: translateY(0);     opacity: 1; }
+        }
+        #attack-banner.show { display: block; }
+
+        .attack-banner-inner {
+            background: linear-gradient(90deg, #7f1d1d, #dc2626, #7f1d1d);
+            background-size: 200% 100%;
+            animation: banner-pulse 2s ease infinite;
+            padding: 14px 28px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            border-bottom: 2px solid #fca5a5;
+        }
+        @keyframes banner-pulse {
+            0%,100% { background-position: 0% 50%; }
+            50%      { background-position: 100% 50%; }
+        }
+        .attack-banner-icon {
+            font-size: 28px;
+            animation: shake 0.5s ease infinite;
+            flex-shrink: 0;
+        }
+        @keyframes shake {
+            0%,100% { transform: translateX(0); }
+            25%      { transform: translateX(-3px) rotate(-5deg); }
+            75%      { transform: translateX(3px) rotate(5deg); }
+        }
+        .attack-banner-text { flex: 1; }
+        .attack-banner-title {
+            font-size: 15px; font-weight: 700; color: #fff;
+            letter-spacing: 0.5px; margin-bottom: 3px;
+        }
+        .attack-banner-sub { font-size: 12px; color: #fca5a5; }
+        .attack-banner-badge {
+            background: rgba(255,255,255,0.15);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 8px; padding: 8px 16px;
+            text-align: center; flex-shrink: 0;
+        }
+        .attack-banner-badge-val { font-size: 20px; font-weight: 800; color: #fff; font-family: monospace; }
+        .attack-banner-badge-lbl { font-size: 9px; color: #fca5a5; letter-spacing: 1px; text-transform: uppercase; }
+        .attack-banner-shield {
+            background: rgba(255,255,255,0.15);
+            border: 1px solid rgba(255,255,255,0.3);
+            border-radius: 8px; padding: 8px 16px;
+            text-align: center; flex-shrink: 0;
+        }
+        .attack-banner-shield-val { font-size: 13px; font-weight: 700; color: #4ade80; margin-bottom: 2px; }
+        .attack-banner-shield-lbl { font-size: 9px; color: #fca5a5; letter-spacing: 1px; text-transform: uppercase; }
+
+        /* Mitigated banner */
+        .mitigated-banner-inner {
+            background: linear-gradient(90deg, #14532d, #059669, #14532d);
+            background-size: 200% 100%;
+            animation: banner-pulse-green 3s ease infinite;
+            padding: 12px 28px;
+            display: flex; align-items: center; gap: 16px;
+            border-bottom: 2px solid #6ee7b7;
+        }
+        @keyframes banner-pulse-green {
+            0%,100% { background-position: 0% 50%; }
+            50%      { background-position: 100% 50%; }
+        }
+        .mitigated-banner-inner .attack-banner-title { color: #fff; }
+        .mitigated-banner-inner .attack-banner-sub   { color: #6ee7b7; }
+
+        /* Push content down when banner is shown */
+        body.attack-active .main    { padding-top: 70px; }
+        body.attack-active .sidebar { padding-top: 70px; }
+
+        /* ── ANOMALY SCORE ALERT BANNER (subtle — score based) ── */
+        #attack-alert-banner {
+            display: none;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 28px;
+            border-left: 4px solid;
+            margin: 0;
+            animation: pulse-border 2s ease-in-out infinite;
+        }
+        @keyframes pulse-border { 0%,100%{opacity:1} 50%{opacity:.7} }
+
+        /* SIDEBAR */
+        .sidebar{width:var(--sidebar);background:#fff;border-right:1px solid var(--gray-200);position:fixed;top:0;left:0;height:100vh;display:flex;flex-direction:column;z-index:50;transition:padding-top .3s}
+        .sb-logo{padding:20px 20px 18px;border-bottom:1px solid var(--gray-200)}
+        .sb-brand{display:flex;align-items:center;gap:9px}
+        .sb-mark{width:32px;height:32px;background:var(--blue);border-radius:8px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px}
+        .sb-name{font-size:16px;font-weight:700;color:var(--gray-900);letter-spacing:-.3px}
+        .sb-nav{padding:16px 12px;flex:1;overflow-y:auto}
+        .sb-section{font-size:10.5px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--gray-400);padding:0 8px;margin-bottom:6px;margin-top:18px}
+        .sb-section:first-child{margin-top:0}
+        .sb-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;cursor:pointer;color:var(--gray-600);font-size:13.5px;font-weight:500;text-decoration:none;transition:all .15s;margin-bottom:2px}
+        .sb-item:hover{background:var(--gray-100);color:var(--gray-900)}
+        .sb-item.active{background:var(--blue-bg);color:var(--blue)}
+        .sb-item .icon{width:18px;text-align:center;font-size:15px}
+        .sb-foot{padding:14px 12px;border-top:1px solid var(--gray-200)}
+        .sb-user{display:flex;align-items:center;gap:9px;padding:9px 10px;background:var(--gray-50);border-radius:8px}
+        .sb-avatar{width:32px;height:32px;background:linear-gradient(135deg,#6366F1,#8B5CF6);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:13px;flex-shrink:0}
+        .sb-user-info{flex:1;min-width:0}
+        .sb-user-name{font-size:13px;font-weight:600;color:var(--gray-900)}
+        .sb-user-role{font-size:11px;color:var(--gray-500)}
+        .sb-dot{width:8px;height:8px;background:#10B981;border-radius:50%;flex-shrink:0}
+
+        /* MAIN */
+        .main{margin-left:var(--sidebar);min-height:100vh;display:flex;flex-direction:column;transition:padding-top .3s}
+        .topbar{background:#fff;border-bottom:1px solid var(--gray-200);padding:0 28px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:40}
+        .tb-left h1{font-size:17px;font-weight:700;color:var(--gray-900)}
+        .tb-left p{font-size:12px;color:var(--gray-500);margin-top:1px}
+        .tb-right{display:flex;align-items:center;gap:10px}
+        .shield-pill{display:flex;align-items:center;gap:6px;padding:5px 12px;background:var(--greenbg);border:1px solid #BBF7D0;border-radius:20px;font-size:12px;font-weight:600;color:var(--green)}
+        .shield-pill.danger{background:rgba(220,38,38,.1);border-color:#fca5a5;color:var(--red)}
+        .shield-pill .dot{width:6px;height:6px;background:currentColor;border-radius:50%;animation:blink 1s infinite}
+        @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+        .btn{padding:7px 14px;border-radius:7px;font-family:'Inter',sans-serif;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+        .btn-primary{background:var(--blue);color:#fff}
+        .btn-outline{background:#fff;color:var(--gray-700);border:1px solid var(--gray-300)}
+        .btn-sm{padding:6px 12px;font-size:12px}
+
+        /* CONTENT */
+        .content{padding:24px 28px;flex:1}
+        .greeting{margin-bottom:22px}
+        .greeting h2{font-size:20px;font-weight:700}
+        .greeting p{font-size:13px;color:var(--gray-500);margin-top:3px}
+
+        /* STAT STRIP */
+        .stat-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+        .stat-card{background:#fff;border:1px solid var(--gray-200);border-radius:10px;padding:16px 18px;transition:border-color .3s}
+        .stat-card.alert-card{border-color:#fca5a5;background:rgba(220,38,38,.04)}
+        .stat-label{font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--gray-400);margin-bottom:7px}
+        .stat-val{font-size:22px;font-weight:700;color:var(--gray-900);line-height:1}
+        .stat-change{font-size:11.5px;color:var(--gray-500);margin-top:4px}
+        .stat-val.green{color:var(--green)}.stat-val.blue{color:var(--blue)}.stat-val.amber{color:var(--amber)}.stat-val.red{color:var(--red)}
+
+        /* ACCOUNT CARD */
+        .sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+        .sec-title{font-size:15px;font-weight:700}
+        .single-account-card{
+            border-radius:16px; padding:28px 28px 22px; color:#fff;
+            position:relative; overflow:hidden; margin-bottom:22px; max-width:520px;
+        }
+        .single-account-card.safe{
+            background:linear-gradient(135deg,#1652F0 0%,#0E3FBB 60%,#1a0366 100%);
+            box-shadow:0 12px 40px rgba(22,82,240,.35);
+        }
+        .single-account-card.danger{
+            background:linear-gradient(135deg,#7f1d1d 0%,#dc2626 60%,#991b1b 100%);
+            box-shadow:0 12px 40px rgba(220,38,38,.4);
+            animation:card-pulse 2s ease infinite;
+        }
+        @keyframes card-pulse {
+            0%,100%{ box-shadow:0 12px 40px rgba(220,38,38,.4); }
+            50%    { box-shadow:0 12px 60px rgba(220,38,38,.7); }
+        }
+        .single-account-card::before{
+            content:'';position:absolute;top:-40px;right:-40px;
+            width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.07);
+        }
+        .acct-owner{font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;opacity:.8;margin-bottom:8px}
+        .acct-type-label{font-size:12px;opacity:.7;margin-bottom:18px}
+        .acct-bal{font-size:38px;font-weight:800;line-height:1;margin-bottom:4px;letter-spacing:-1px}
+        .acct-bal-label{font-size:12px;opacity:.7;margin-bottom:20px}
+        .acct-num{font-size:13px;letter-spacing:3px;opacity:.8;font-family:monospace;margin-bottom:20px}
+        .acct-alert-text{
+            background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);
+            border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600;
+            color:#fff;margin-bottom:16px;display:none;
+        }
+        .acct-alert-text.show{display:block}
+        .acct-actions{display:flex;gap:10px}
+        .acct-btn{flex:1;padding:10px 0;border-radius:8px;font-size:13px;font-weight:600;text-align:center;cursor:pointer;border:none;transition:all .15s;max-width:150px}
+        .acct-btn.primary{background:rgba(255,255,255,.2);color:#fff;backdrop-filter:blur(4px)}
+        .acct-btn.primary:hover{background:rgba(255,255,255,.3)}
+        .acct-btn:disabled{opacity:.5;cursor:not-allowed}
+
+        /* TWO COL */
+        .two-col{display:grid;grid-template-columns:1fr 320px;gap:16px;margin-bottom:22px}
+
+        /* PANEL */
+        .panel{background:#fff;border:1px solid var(--gray-200);border-radius:10px;overflow:hidden}
+        .panel-head{padding:14px 18px;border-bottom:1px solid var(--gray-200);display:flex;align-items:center;justify-content:space-between}
+        .panel-title{font-size:14px;font-weight:700}
+
+        /* TRANSACTIONS */
+        .txn-row{display:grid;grid-template-columns:28px 1fr 140px;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--gray-100);cursor:pointer;transition:background .15s}
+        .txn-row:last-child{border-bottom:none}
+        .txn-row:hover{background:rgba(22,82,240,.04)}
+        .txn-icon{width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;flex-shrink:0}
+        .txn-icon.out{background:rgba(239,68,68,.12);color:var(--red)}
+        .txn-icon.in{background:rgba(34,197,94,.12);color:var(--green)}
+        .txn-icon.blocked{background:rgba(220,38,38,.15);color:var(--red);border:1px solid rgba(220,38,38,.3)}
+        .txn-info{min-width:0}
+        .txn-name{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .txn-meta{font-size:11px;color:var(--gray-500);margin-top:1px}
+        .txn-amt{text-align:right}
+        .txn-amount{font-size:13.5px;font-weight:700}
+        .txn-amount.neg{color:var(--red)}.txn-amount.pos{color:var(--green)}.txn-amount.blocked{color:var(--red);text-decoration:line-through;opacity:.6}
+        .txn-date{font-size:11px;color:var(--gray-400);margin-top:1px}
+
+        /* TOKENSHIELD PANEL */
+        .shield-panel{background:#fff;border:1px solid var(--gray-200);border-radius:10px;overflow:hidden}
+        .shield-header{padding:14px 18px;border-bottom:1px solid var(--gray-200);display:flex;align-items:center;justify-content:space-between}
+        .shield-body{padding:18px}
+        .status-big{display:flex;align-items:center;justify-content:center;flex-direction:column;padding:20px;border-radius:10px;margin-bottom:16px;text-align:center}
+        .status-big.safe{background:var(--greenbg);border:1px solid #BBF7D0}
+        .status-big.warn{background:var(--amberbg);border:1px solid #FDE68A}
+        .status-big.critical{background:rgba(220,38,38,.07);border:1px solid rgba(220,38,38,.4)}
+        .status-icon{font-size:32px;margin-bottom:8px}
+        .status-label{font-size:15px;font-weight:700;color:var(--green)}
+        .status-label.warn{color:var(--amber)}
+        .status-label.critical{color:var(--red)}
+        .status-desc{font-size:11px;color:var(--gray-500);margin-top:4px}
+        .shield-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+        .sh-stat{padding:10px;background:var(--gray-50);border-radius:8px;border:1px solid var(--gray-200)}
+        .sh-stat-val{font-size:16px;font-weight:700}
+        .sh-stat-label{font-size:10px;color:var(--gray-500);margin-top:2px}
+        .last-activity{font-size:11px;color:var(--gray-500);text-align:center;padding-top:8px;border-top:1px solid var(--gray-200)}
+
+        /* QUICK ACTIONS */
+        .quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+        .qa-card{background:#fff;border:1px solid var(--gray-200);border-radius:10px;padding:16px 12px;text-align:center;cursor:pointer;transition:all .2s}
+        .qa-card:hover{border-color:var(--blue);background:var(--blue-bg)}
+        .qa-icon{font-size:20px;margin-bottom:8px}
+        .qa-label{font-size:12px;font-weight:600;color:var(--gray-700)}
+
+        /* MODAL */
+        .ov{display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);backdrop-filter:blur(4px);z-index:200;align-items:center;justify-content:center}
+        .ov.show{display:flex}
+        .modal{background:#fff;border-radius:14px;padding:26px;width:90%;max-width:420px;box-shadow:0 16px 48px rgba(0,0,0,.12)}
+        .modal-title{font-size:17px;font-weight:700;margin-bottom:4px}
+        .modal-sub{font-size:13px;color:var(--gray-500);margin-bottom:20px}
+        .mfg{margin-bottom:14px}
+        .mfl{display:block;font-size:12.5px;font-weight:500;color:var(--gray-700);margin-bottom:5px}
+        .mfi,.mfs{width:100%;padding:9px 12px;border:1px solid var(--gray-300);border-radius:7px;font-family:'Inter',sans-serif;font-size:13.5px;outline:none;transition:border-color .15s}
+        .mfi:focus,.mfs:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(22,82,240,.07)}
+        .modal-foot{display:flex;gap:10px;margin-top:20px}
+        .modal-foot .btn{flex:1;padding:10px}
+        .alert{padding:9px 12px;border-radius:7px;font-size:13px;margin-bottom:13px;display:none;align-items:center;gap:7px}
+        .alert.show{display:flex}
+        .aerr{background:var(--redbg);color:var(--red);border:1px solid #FECACA}
+        .aok{background:var(--greenbg);color:var(--green);border:1px solid #BBF7D0}
+
+        /* TOAST */
+        #toasts{position:fixed;top:80px;right:20px;z-index:9998;display:flex;flex-direction:column;gap:8px}
+        .toast{background:#fff;border-radius:10px;padding:12px 16px;min-width:280px;box-shadow:0 4px 24px rgba(0,0,0,.1);border-left:3px solid var(--blue);display:flex;align-items:flex-start;gap:10px;animation:tin .3s ease}
+        .toast.ok{border-left-color:var(--green)}.toast.err{border-left-color:var(--red)}.toast.warn{border-left-color:var(--amber)}
+        @keyframes tin{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}
+        .t-ico{font-size:16px}.t-body{flex:1}.t-title{font-size:13px;font-weight:600}.t-msg{font-size:12px;color:var(--gray-500);margin-top:2px}
+
+        .empty{padding:32px;text-align:center;color:var(--gray-400);font-size:13px}
+
+        @media(max-width:900px){.two-col{grid-template-columns:1fr}.stat-strip{grid-template-columns:repeat(2,1fr)}}
+    </style>
+</head>
+<body>
+
+<!-- BIG RED BANNER — phase based -->
+<div id="attack-banner"></div>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+    <div class="sb-logo">
+        <div class="sb-brand">
+            <div class="sb-mark">N</div>
+            <span class="sb-name">NeoVault</span>
+        </div>
+    </div>
+    <nav class="sb-nav">
+        <div class="sb-section">Banking</div>
+        <a class="sb-item active" href="#">🏠 Dashboard</a>
+        <a class="sb-item" href="#" onclick="openTransfer()">↗ Transfer Money</a>
+        <a class="sb-item" href="#" onclick="loadTxns()">📋 Transactions</a>
+        <div class="sb-section">Security</div>
+        <a class="sb-item" href="/security-dashboard">🔒 Security Dashboard</a>
+        <a class="sb-item" href="/simulation">📡 Simulation Monitor</a>
+    </nav>
+    <div class="sb-foot">
+        <div class="sb-user">
+            <div class="sb-avatar" id="sb-av">A</div>
+            <div class="sb-user-info">
+                <div class="sb-user-name" id="sb-name">Alice</div>
+                <div class="sb-user-role">Personal Account</div>
+            </div>
+            <div class="sb-dot"></div>
+        </div>
+    </div>
+</aside>
+
+<!-- MAIN -->
+<div class="main">
+    <div class="topbar">
+        <div class="tb-left">
+            <h1 id="greeting">Good morning, Alice</h1>
+            <p id="datestr">Loading…</p>
+        </div>
+        <div class="tb-right">
+            <div class="shield-pill" id="shield-pill">
+                <div class="dot"></div>
+                <span id="shield-pill-text">TokenShield™ Active</span>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="openTransfer()">↗ Transfer</button>
+            <button class="btn btn-outline btn-sm" onclick="doLogout()">Sign Out</button>
+        </div>
+    </div>
+
+    <!-- ANOMALY SCORE ALERT BANNER (from patch — subtle, score based) -->
+    <div id="attack-alert-banner" style="
+        display:none;
+        align-items:center;justify-content:space-between;
+        padding:12px 28px;
+        border-left:4px solid;
+        animation:pulse-border 2s ease-in-out infinite;
+    ">
+        <div style="display:flex;align-items:center;gap:12px">
+            <span style="font-size:24px">🚨</span>
+            <div>
+                <div id="attack-alert-level" style="font-size:13px;font-weight:700;">⚠ ELEVATED RISK</div>
+                <div style="font-size:12px;color:#6B7280;margin-top:2px">
+                    TokenShield detected suspicious activity ·
+                    <a href="/security-dashboard" style="color:inherit;text-decoration:underline">View details →</a>
+                </div>
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px">
+            <div style="text-align:right">
+                <div style="font-size:10px;color:#9CA3AF;text-transform:uppercase;letter-spacing:.5px">Anomaly Score</div>
+                <div id="attack-alert-score" style="font-size:22px;font-weight:700;">—</div>
+            </div>
+            <button onclick="document.getElementById('attack-alert-banner').style.display='none'"
+                style="background:none;border:1px solid #D1D5DB;border-radius:6px;
+                       padding:4px 10px;font-size:12px;cursor:pointer;color:#6B7280;">
+                Dismiss
+            </button>
+        </div>
+    </div>
+
+    <div class="content">
+        <div class="greeting">
+            <h2 id="greet-name">Good morning, Alice!</h2>
+            <p id="greet-date">Here's your account summary.</p>
+        </div>
+
+        <!-- STATS -->
+        <div class="stat-strip">
+            <div class="stat-card" id="stat-balance-card">
+                <div class="stat-label">Account Balance</div>
+                <div class="stat-val blue" id="st-balance">₹10,000.00</div>
+                <div class="stat-change">Checking Account</div>
+            </div>
+            <div class="stat-card" id="stat-status-card">
+                <div class="stat-label">Account Status</div>
+                <div class="stat-val green" id="st-status">🟢 Secure</div>
+                <div class="stat-change" id="st-status-sub">TokenShield monitoring</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Threat Score</div>
+                <div class="stat-val green" id="st-threat">0%</div>
+                <div class="stat-change">Real-time risk level</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-label">Protection</div>
+                <div class="stat-val green">7 Signals</div>
+                <div class="stat-change">All active</div>
+            </div>
+        </div>
+
+        <!-- SINGLE ACCOUNT CARD -->
+        <div class="sec-head">
+            <span class="sec-title">Alice's Account</span>
+        </div>
+
+        <div class="single-account-card safe" id="account-card">
+            <div class="acct-owner">Alice — Personal Banking</div>
+            <div class="acct-type-label">NeoVault Checking Account</div>
+            <div class="acct-bal" id="acct-bal">₹10,000.00</div>
+            <div class="acct-bal-label">Available Balance</div>
+            <div class="acct-num" id="acct-num">NV •••• ••••</div>
+            <div class="acct-alert-text" id="acct-alert-text">
+                🚨 TokenShield has detected unauthorised access. Transfer blocked.
+            </div>
+            <div class="acct-actions">
+                <button class="acct-btn primary" id="btn-transfer" onclick="openTransfer()">↗ Transfer</button>
+                <button class="acct-btn primary" onclick="loadTxns()">📋 History</button>
+            </div>
+        </div>
+
+        <!-- QUICK ACTIONS -->
+        <div class="quick-grid" id="quick-grid">
+            <div class="qa-card" onclick="openTransfer()"><div class="qa-icon">↗</div><div class="qa-label">Send Money</div></div>
+            <div class="qa-card" onclick="toast('info','Deposit','Deposit feature coming soon.')"><div class="qa-icon">💰</div><div class="qa-label">Cash Deposit</div></div>
+            <div class="qa-card" onclick="toast('info','Bills','Bill payment coming soon.')"><div class="qa-icon">📄</div><div class="qa-label">Pay Bills</div></div>
+            <div class="qa-card"><div class="qa-icon">📡</div><div class="qa-label"><a href="/simulation" style="color:inherit;text-decoration:none">Simulation</a></div></div>
+        </div>
+
+        <!-- TRANSACTIONS + SHIELD -->
+        <div class="two-col">
+            <div class="panel">
+                <div class="panel-head">
+                    <span class="panel-title">Recent Transactions</span>
+                    <button class="btn btn-outline btn-sm" onclick="loadTxns()">↺ Refresh</button>
+                </div>
+                <div id="txn-list"><div class="empty">Loading…</div></div>
+            </div>
+
+            <div class="shield-panel">
+                <div class="shield-header">
+                    <span style="font-size:14px;font-weight:700">🛡 TokenShield</span>
+                    <span style="font-size:11px;color:var(--gray-400)">Live Security Status</span>
+                </div>
+                <div class="shield-body">
+                    <div class="status-big safe" id="shield-status-box">
+                        <div class="status-icon" id="shield-icon">✅</div>
+                        <div class="status-label" id="shield-status-label">Account Secure</div>
+                        <div class="status-desc" id="shield-status-desc">No threats detected</div>
+                    </div>
+                    <div class="shield-stats">
+                        <div class="sh-stat">
+                            <div class="sh-stat-val green" id="sh-score">0%</div>
+                            <div class="sh-stat-label">Threat Score</div>
+                        </div>
+                        <div class="sh-stat">
+                            <div class="sh-stat-val" id="sh-phase">Normal</div>
+                            <div class="sh-stat-label">Phase</div>
+                        </div>
+                    </div>
+                    <div class="last-activity" id="sh-last">Monitoring active — checking every 5s</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- TRANSFER MODAL -->
+<div class="ov" id="ov-transfer">
+    <div class="modal">
+        <div class="modal-title">Transfer Money</div>
+        <div class="modal-sub">Send funds securely via NeoVault</div>
+        <div class="alert aerr" id="tf-err"><span>⚠</span><span id="tf-err-t"></span></div>
+        <div class="mfg"><label class="mfl">To Account Number</label><input class="mfi" id="tf-to" type="text" placeholder="e.g. NV12345678"></div>
+        <div class="mfg"><label class="mfl">Amount (INR)</label><input class="mfi" id="tf-amt" type="number" min="1" placeholder="0.00"></div>
+        <div class="mfg"><label class="mfl">Description</label><input class="mfi" id="tf-desc" type="text" placeholder="What is this for?"></div>
+        <div class="modal-foot">
+            <button class="btn btn-outline" onclick="closeOv('ov-transfer')">Cancel</button>
+            <button class="btn btn-primary" id="tf-btn" onclick="doTransfer()">Confirm Transfer</button>
+        </div>
+    </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+'use strict';
+const API = '';
+let TOKEN = '', USER = {}, currentAccount = null;
+let currentPhase = 'normal';
+let attackToastShown = false;
+
+/* ── INIT ── */
+document.addEventListener('DOMContentLoaded', () => {
+    localStorage.removeItem('attacker_sim');
+    TOKEN = localStorage.getItem('nv_token')
+         || localStorage.getItem('token')
+         || localStorage.getItem('auth_token')
+         || sessionStorage.getItem('token')
+         || '';
+    if (!TOKEN) { window.location.href = '/login'; return; }
+    try { USER = JSON.parse(localStorage.getItem('nv_user') || localStorage.getItem('user') || '{}'); } catch {}
+
+    initUI();
+    loadAll();
+    initSessionSSE();
+
+    // Fast background interval checks for immediate response to security events
+    setInterval(loadShield, 2500);
+    setInterval(loadSecurityEvents, 3000);
+    setInterval(checkAttackStatus, 1500);
+    setInterval(checkForAttackAlert, 1500);
+    setInterval(refreshTransactionsQuietly, 6000);
+});
+
+let sessionSSE = null;
+function initSessionSSE() {
+    if (!TOKEN) return;
+    try {
+        sessionSSE = new EventSource('/api/auth/session-events?token=' + encodeURIComponent(TOKEN));
+        sessionSSE.addEventListener('session_revoked', (e) => {
+            console.warn('TokenShield SSE Alert: Session Revoked!', e.data);
+            showAttackRevocationAlert();
+        });
+        sessionSSE.onerror = () => {
+            // fail-soft; polling will still cover it
+        };
+    } catch (err) {
+        console.log('SSE not supported or failed to connect:', err);
+    }
+}
+
+function initUI() {
+    const now = new Date();
+    const h = now.getHours();
+    const g = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    document.getElementById('greeting').textContent   = g + ', Alice';
+    document.getElementById('greet-name').textContent = g + ', Alice!';
+    document.getElementById('greet-date').textContent = 'Here\'s your account summary for ' +
+        now.toLocaleDateString('en-IN', {weekday:'long', year:'numeric', month:'long', day:'numeric'}) + '.';
+    document.getElementById('datestr').textContent    = now.toLocaleDateString('en-IN', {weekday:'long', year:'numeric', month:'long', day:'numeric'});
+    document.getElementById('sb-name').textContent = 'Alice';
+    document.getElementById('sb-av').textContent   = 'A';
+}
+
+async function loadAll() {
+    await loadAccount();
+    await Promise.all([loadTxns(), loadShield(), checkAttackStatus(), checkForAttackAlert()]);
+}
+
+/* ── API HELPER ── */
+async function api(path, method = 'GET', body = null) {
+    localStorage.removeItem('attacker_sim');
+    const isAttackerSim = window.location.search.includes('attacker=1');
+    const headers = {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + TOKEN
+    };
+
+    // Enables 1-computer demonstration mode from second tab with ?attacker=1
+    if (isAttackerSim) {
+        headers['X-Forwarded-For'] = '192.168.31.215';
+        headers['User-Agent'] = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) TokenShieldReplayLab/1.0';
+        headers['X-Device-Fingerprint'] = 'fp_unregistered_attacker_device_98a';
+    }
+
+    const opts = { method, headers };
+    if (body) opts.body = JSON.stringify(body);
+    try {
+        const r = await fetch(API + path, opts);
+        if (r.status === 401) {
+            showAttackRevocationAlert();
+            return null;
+        }
+        return r.json();
+    } catch(e) { return null; }
+}
+
+/* ── LOAD SINGLE ACCOUNT ── */
+async function loadAccount() {
+    const d = await api('/api/banking/demo-account');
+    if (d?.success) { currentAccount = d.account; renderAccount(d.account); return; }
+    const d2 = await api('/api/banking/accounts');
+    if (d2?.success && d2.accounts?.length) {
+        const acc = d2.accounts.find(a => a.account_type === 'checking') || d2.accounts[0];
+        currentAccount = acc;
+        renderAccount(acc);
+    }
+}
+
+function renderAccount(acc) {
+    const bal = parseFloat(acc.balance || 0);
+    document.getElementById('acct-bal').textContent   = fmt(bal);
+    document.getElementById('st-balance').textContent  = fmt(bal);
+    document.getElementById('acct-num').textContent    = maskAcct(acc.account_number);
+}
+
+/* ── TRANSACTIONS ── */
+async function loadTxns() {
+    const d = await api('/api/banking/transactions?limit=8');
+    if (!d?.success) return;
+    renderTxns(d.transactions || []);
+}
+
+function renderTxns(txns) {
+    const l = document.getElementById('txn-list');
+    if (!txns.length) { l.innerHTML = '<div class="empty">No transactions yet</div>'; return; }
+    const myAcct = currentAccount?.account_number;
+    l.innerHTML = txns.map(t => {
+        const blocked = t.status === 'blocked';
+        const out     = t.from_account_number === myAcct || t.transaction_type === 'transfer';
+        const ic      = blocked ? 'blocked' : out ? 'out' : 'in';
+        const arrow   = blocked ? '🚫' : out ? '↓' : '↑';
+        return `<div class="txn-row">
+            <div class="txn-icon ${ic}">${arrow}</div>
+            <div class="txn-info">
+                <div class="txn-name">${blocked ? '🚫 BLOCKED: ' : ''}${t.description || t.transaction_type}</div>
+                <div class="txn-meta">${relTime(t.timestamp)} · ${t.reference_number || 'N/A'}</div>
+            </div>
+            <div class="txn-amt">
+                <div class="txn-amount ${blocked ? 'blocked' : out ? 'neg' : 'pos'}">${out ? '-' : '+'}${fmt(t.amount)}</div>
+                <div class="txn-date">${shortDate(t.timestamp)}</div>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+/* ── ATTACK STATUS (phase-based big banner) ── */
+async function checkAttackStatus() {
+    try {
+        const r = await fetch(API + '/api/banking/attack-status', {
+            headers: { 'Authorization': 'Bearer ' + TOKEN }
+        });
+        const d = await r.json();
+        const banner = document.getElementById('attack-alert-banner');
+        if (d && d.under_attack) {
+            console.warn('NeoVault Bank: active threat detected by TokenShield!', d.attacker_ip);
+            if (banner) {
+                banner.style.display = 'flex';
+                banner.style.borderColor = '#DC2626';
+                banner.style.background = 'rgba(220,38,38,.12)';
+                document.getElementById('attack-alert-score').textContent = (d.threat_score || 95) + '%';
+                document.getElementById('attack-alert-score').style.color = '#DC2626';
+                document.getElementById('attack-alert-level').textContent = '🚨 ATTACK MITIGATED: ' + (d.attack_type || 'HIGH RISK').toUpperCase();
+                document.getElementById('attack-alert-level').style.color = '#DC2626';
+            }
+        } else {
+            if (banner) {
+                banner.style.display = 'none';
+            }
+        }
+    } catch(e) {}
+}
+
+/* ── TokenShield Alert Banner (fires immediately on session revocation) ── */
+async function checkForAttackAlert() {
+    const d = await api('/api/dashboard/stats');
+    if (!d || !d.success) return;
+
+    const score    = Number(d.stats?.current_session?.anomaly_score || 0);
+    const isActive = d.stats?.current_session?.is_active !== false;
+
+    // If session was revoked in DB by TokenShield mitigation:
+    if (!isActive) {
+        console.warn('Session has been revoked by TokenShield!');
+        showAttackRevocationAlert();
+        return;
+    }
+
+    const banner = document.getElementById('attack-alert-banner');
+    if (!banner) return;
+
+    if (score >= 0.70) {
+        const pct   = Math.round(score * 100);
+        const level = score >= 0.85 ? 'CRITICAL' : 'HIGH';
+        const color = '#DC2626';
+        banner.style.display      = 'flex';
+        banner.style.borderColor  = color;
+        banner.style.background   = `rgba(220,38,38,.08)`;
+        document.getElementById('attack-alert-score').textContent = pct + '%';
+        document.getElementById('attack-alert-score').style.color = color;
+        document.getElementById('attack-alert-level').textContent = '🚨 ' + level + ' RISK DETECTED';
+        document.getElementById('attack-alert-level').style.color = color;
+
+        if (score >= 0.85) {
+            showAttackRevocationAlert();
+        }
+    } else {
+        banner.style.display = 'none';
+    }
+}
+
+// Full-screen overlay when session is revoked by TokenShield
+function showAttackRevocationAlert() {
+    if (document.getElementById('revocation-overlay')) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'revocation-overlay';
+    overlay.style.cssText = `
+        position:fixed;inset:0;z-index:999;
+        background:rgba(220,38,38,.12);backdrop-filter:blur(6px);
+        display:flex;align-items:center;justify-content:center;
+    `;
+    overlay.innerHTML = `
+        <div style="background:#fff;border:2px solid #DC2626;border-radius:16px;
+                    padding:36px 32px;max-width:420px;width:90%;text-align:center;
+                    box-shadow:0 20px 60px rgba(220,38,38,.2);">
+            <div style="font-size:48px;margin-bottom:16px">🛡️</div>
+            <h2 style="font-size:20px;font-weight:700;color:#DC2626;margin-bottom:8px">
+                Session Terminated by TokenShield
+            </h2>
+            <p style="font-size:13px;color:#6B7280;line-height:1.6;margin-bottom:24px">
+                Suspicious activity was detected on your account.
+                For your security, your session has been automatically terminated
+                and 2-factor authentication is now required.
+            </p>
+            <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:8px;
+                        padding:12px;margin-bottom:20px;font-size:12px;color:#991B1B;">
+                ⚠ Your account remains secure. This is TokenShield protecting you.
+            </div>
+            <button onclick="reAuth()" style="
+                width:100%;padding:12px;background:#DC2626;color:#fff;border:none;
+                border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;
+                font-family:'Inter',sans-serif;
+            ">Sign In Again with 2FA →</button>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+}
+
+// Silently refresh transactions in background without loading spinner
+async function refreshTransactionsQuietly() {
+    const d = await api('/api/banking/transactions?limit=8');
+    if (d && d.success) renderTxns(d.transactions || []);
+}
+
+// Security events (stub — feeds the 5s interval, logs to console)
+async function loadSecurityEvents() {
+    const d = await api('/api/dashboard/recent-activity?limit=5');
+    if (d?.success && d.activities?.length) {
+        console.debug('[TokenShield] Recent activity:', d.activities.length, 'events');
+    }
+}
+
+/* ── SHIELD STATS ── */
+async function loadShield() {
+    const d = await api('/api/dashboard/stats');
+    if (!d?.success) return;
+    const score = Number(d.stats?.current_session?.anomaly_score || 0);
+    document.getElementById('sh-score').textContent   = Math.round(score * 100) + '%';
+    document.getElementById('st-threat').textContent  = Math.round(score * 100) + '%';
+    document.getElementById('sh-last').textContent    =
+        'Session IP: ' + (d.stats?.current_session?.ip_address || '—');
+
+    // Update threat score colour
+    const el = document.getElementById('st-threat');
+    el.className = score >= 0.7 ? 'stat-val red' : score >= 0.5 ? 'stat-val amber' : 'stat-val green';
+}
+
+function updateShieldPanel(level, icon, label, desc, score) {
+    const box = document.getElementById('shield-status-box');
+    const ico = document.getElementById('shield-icon');
+    const lbl = document.getElementById('shield-status-label');
+    const d   = document.getElementById('shield-status-desc');
+    const sc  = document.getElementById('sh-score');
+    const ph  = document.getElementById('sh-phase');
+    box.className  = 'status-big ' + level;
+    ico.textContent = icon;
+    lbl.textContent = label;
+    lbl.className  = 'status-label ' + (level !== 'safe' ? level : '');
+    d.textContent  = desc;
+    sc.textContent = score + '%';
+    sc.style.color = level === 'critical' ? 'var(--red)' : level === 'warn' ? 'var(--amber)' : 'var(--green)';
+    ph.textContent = currentPhase.replace(/_/g, ' ');
+}
+
+/* ── TRANSFER ── */
+function openTransfer() {
+    if (currentPhase === 'under_attack') {
+        toast('err', '🚫 Transfer Blocked', 'TokenShield has suspended transfers during the active attack.');
+        return;
+    }
+    document.getElementById('ov-transfer').classList.add('show');
+}
+
+async function doTransfer() {
+    const to    = document.getElementById('tf-to').value.trim();
+    const amt   = parseFloat(document.getElementById('tf-amt').value);
+    const desc  = document.getElementById('tf-desc').value.trim() || 'Transfer';
+    const errEl = document.getElementById('tf-err');
+    const errT  = document.getElementById('tf-err-t');
+    const btn   = document.getElementById('tf-btn');
+    errEl.classList.remove('show');
+
+    if (!to)                  { errT.textContent = 'Enter destination account.'; errEl.classList.add('show'); return; }
+    if (!amt || amt <= 0)     { errT.textContent = 'Enter a valid amount.';      errEl.classList.add('show'); return; }
+    if (!currentAccount)      { errT.textContent = 'Account not loaded.';        errEl.classList.add('show'); return; }
+
+    btn.disabled = true; btn.textContent = 'Processing…';
+    try {
+        const d = await api('/api/banking/transfer', 'POST', {
+            from_account: currentAccount.account_number,
+            to_account: to, amount: amt, description: desc
+        });
+        if (d?.success) {
+            toast('ok', 'Transfer Complete', fmt(amt) + ' sent successfully');
+            closeOv('ov-transfer');
+            setTimeout(loadAccount, 500);
+            setTimeout(loadTxns,   500);
+        } else if (d?.security_alert) {
+            toast('err', '🚨 Blocked by TokenShield', 'Transfer blocked for your security');
+            closeOv('ov-transfer');
+        } else {
+            errT.textContent = d?.message || 'Transfer failed.';
+            errEl.classList.add('show');
+        }
+    } catch { errT.textContent = 'Connection error.'; errEl.classList.add('show'); }
+    btn.disabled = false; btn.textContent = 'Confirm Transfer';
+}
+
+/* ── UTILS ── */
+function closeOv(id) { document.getElementById(id).classList.remove('show'); }
+document.querySelectorAll('.ov').forEach(o => o.addEventListener('click', e => { if(e.target===o) o.classList.remove('show'); }));
+
+function fmt(v) {
+    return new Intl.NumberFormat('en-IN', { style:'currency', currency:'INR', maximumFractionDigits:2 }).format(v || 0);
+}
+function maskAcct(n) {
+    const c = (n || '').replace(/[^0-9A-Za-z]/g, '');
+    return c.length > 4 ? c.slice(0,2) + ' •••• ' + c.slice(-4) : n;
+}
+function relTime(ts) {
+    const d = Date.now() - new Date(ts).getTime(), m = Math.floor(d/60000);
+    if (m < 60) return m + 'm ago';
+    const h = Math.floor(m/60);
+    if (h < 24) return h + 'h ago';
+    return Math.floor(h/24) + 'd ago';
+}
+function shortDate(ts) { return new Date(ts).toLocaleDateString('en-IN',{month:'short',day:'numeric'}); }
+
+function toast(type, title, msg) {
+    const icons = { ok:'✅', err:'❌', info:'ℹ️', warn:'⚠️' };
+    const el = document.createElement('div');
+    el.className = 'toast ' + (type==='ok'?'ok':type==='err'?'err':'');
+    el.innerHTML = `<div class="t-ico">${icons[type]||'•'}</div><div class="t-body"><div class="t-title">${title}</div><div class="t-msg">${msg}</div></div>`;
+    document.getElementById('toasts').appendChild(el);
+    setTimeout(() => el.remove(), 5000);
+}
+
+function reAuth() {
+    localStorage.clear();
+    window.location.href = '/login';
+}
+
+async function doLogout() {
+    if (!confirm('Sign out of NeoVault?')) return;
+    try { await api('/api/auth/logout', 'POST'); } catch {}
+    localStorage.clear();
+    window.location.href = '/login';
+}
+</script>
+<script src="/js/behavioral_collector.js"></script>
+</body>
+</html>
